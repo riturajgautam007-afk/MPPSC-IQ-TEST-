@@ -1,0 +1,20 @@
+{
+  "name": "MPPSC IQ",
+  "short_name": "MPPSC IQ",
+  "description": "MPPSC IQ Learning and Test Platform",
+  "lang": "hi-IN",
+  "start_url": "./e-learning-app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0d12",
+  "theme_color": "#080a0f",
+  "icons": [
+    {
+      "src": "./mppsc-iq-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
