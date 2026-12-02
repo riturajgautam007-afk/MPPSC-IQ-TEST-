@@ -4,6 +4,11 @@ const UNIT3_DATA=[];;const UNIT6_DATA=[];
 const UNIT5_DATA=[];
 const UNIT10_DATA=[];const UNIT1_DATA=[];const UNIT2_DATA=DATA;const PER=100;
 const UNIT_DATA_MAP={1:UNIT1_DATA,2:UNIT2_DATA,3:UNIT3_DATA,5:UNIT5_DATA,6:UNIT6_DATA,10:UNIT10_DATA};
+const QUESTION_EDIT_KEY='mppscIqQuestionEdits_v1';
+function loadQuestionEdits(){try{return JSON.parse(localStorage.getItem(QUESTION_EDIT_KEY)||'{}')}catch(e){return {}}}
+function applySavedQuestionEdits(){const edits=loadQuestionEdits();for(const key of Object.keys(edits)){const p=key.split(':').map(Number),q=(UNIT_DATA_MAP[p[0]]||[])[p[1]],v=edits[key];if(q&&v)Object.assign(q,v);}}
+function editRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;const v={q:prompt('प्रश्न (हिंदी)',q.q||''),en:prompt('Question (English)',q.en||''),options:[],answer:q.answer};if(v.q===null||v.en===null)return;for(let i=0;i<4;i++){const x=prompt('विकल्प '+('ABCD'[i]),(q.options||[])[i]||'');if(x===null)return;v.options.push(x);}const a=prompt('सही उत्तर चुनें: A=1, B=2, C=3, D=4',String(Number(q.answer)+1));if(a===null)return;v.answer=Number(a)-1;if(!Number.isInteger(v.answer)||v.answer<0||v.answer>3){alert('सही उत्तर A से D के बीच चुनें।');return;}v.explanation=prompt('व्याख्या (वैकल्पिक)',q.explanation||'');if(v.explanation===null)return;v.note=prompt('महत्वपूर्ण तथ्य (वैकल्पिक)',q.note||'');if(v.note===null)return;if(!v.q.trim()||v.options.some(x=>!x.trim())){alert('प्रश्न और चारों विकल्प आवश्यक हैं।');return;}const all=loadQuestionEdits();all[unit+':'+index]=v;try{localStorage.setItem(QUESTION_EDIT_KEY,JSON.stringify(all));}catch(e){alert('सेव नहीं हुआ: ब्राउज़र स्टोरेज उपलब्ध नहीं है।');return;}Object.assign(q,v);for(const d of DATA){const p=String(d.__qid||'').split(':').map(Number);if(p[0]===unit&&p[1]===index)Object.assign(d,v);}render();alert('Save Changes: बदलाव सेव हो गए।');}
+
 let activeUnit=2,isMixedMode=false,isUnitShuffled=false,unitWrongMode=false;let page=0,lang='hi',answers={},currentIndex=0,reviewMode=false,reviewIds=[],reviewPos=0,autoTimer=null;
 const PERFORMANCE_KEY='mppscIqCandidatePerformance_v1';
 function loadPerformance(){try{const x=JSON.parse(localStorage.getItem(PERFORMANCE_KEY)||'{}');return x&&x.questions&&typeof x.questions==='object'?x:{questions:{},recent:[]};}catch(e){return {questions:{},recent:[]};}}
@@ -300,7 +305,7 @@ function render(){
   const cardTitle=isMixedMode?`UNIT ${String(q.__unit).padStart(2,'0')} · ${title} ${idx+1}`:`${title} ${idx+1}`;
   const sourceUnit=Number(q.__unit||activeUnit||0),sourceIndex=Number(String(q.__qid||`${sourceUnit}:${idx}`).split(':').pop());
   const saved=revisionBookmarkExists(sourceUnit,sourceIndex);
-  const actions=`<div class="revision-question-actions"><button type="button" class="revision-q-action ${saved?'saved':''}" onclick="toggleRevisionBookmark(${sourceUnit},${sourceIndex},this)">${saved?(lang==='hi'?'🔖✓ बुकमार्क किया':'🔖✓ Bookmarked'):(lang==='hi'?'🔖 बुकमार्क':'🔖 Bookmark')}</button><button type="button" class="revision-q-action" onclick="reportRevisionQuestion(${sourceUnit},${sourceIndex})">⚑ ${lang==='hi'?'प्रश्न रिपोर्ट करें':'Report question'}</button></div>`;
+  const actions=`<div class="revision-question-actions"><button type="button" class="revision-q-action" onclick="editRevisionQuestion(${sourceUnit},${sourceIndex})">✎ प्रश्न एडिट</button><button type="button" class="revision-q-action ${saved?'saved':''}" onclick="toggleRevisionBookmark(${sourceUnit},${sourceIndex},this)">${saved?(lang==='hi'?'🔖✓ बुकमार्क किया':'🔖✓ Bookmarked'):(lang==='hi'?'🔖 बुकमार्क':'🔖 Bookmark')}</button><button type="button" class="revision-q-action" onclick="reportRevisionQuestion(${sourceUnit},${sourceIndex})">⚑ ${lang==='hi'?'प्रश्न रिपोर्ट करें':'Report question'}</button></div>`;
   const explanation=localizedDetail(q,'explanation'),note=localizedDetail(q,'note');const details=[explanation?'<div class="quiz-explanation"><b>'+(lang==='hi'?'व्याख्या:':'Explanation:')+'</b> '+esc(explanation)+'</div>':'',note?'<div class="quiz-note"><b>'+(lang==='hi'?'महत्वपूर्ण तथ्य:':'Important facts:')+'</b> '+esc(note)+'</div>':''].join('');return `<section class="card" id="qcard-${idx}"><div class="qtext">${cardTitle}. ${esc(visibleQuestion)}</div>${structured.table||legacyMatch}${options}${details}${actions}</section>`;
  }).join('');
  const wrongBtn=document.querySelector('.bottom button[onclick="showWrong()"]');if(wrongBtn){wrongBtn.textContent=reviewMode?(lang==='hi'?`अगला गलत ${reviewPos+1}/${reviewIds.length}`:`Next Wrong ${reviewPos+1}/${reviewIds.length}`):(lang==='hi'?`गलत (${wrong})`:`Wrong (${wrong})`);wrongBtn.style.display=unitWrongMode?'none':'';}if(unitWrongMode){['backBtn','nextBtn'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none';});const mb=document.querySelector('.mixbar');if(mb)mb.style.display='none';}
@@ -323,6 +328,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
     const payload = await response.json();
     if (!payload || !payload.units) throw new Error('Question data format is invalid');
     Object.assign(UNIT_DATA_MAP, payload.units);
+    applySavedQuestionEdits();
     DATA = UNIT_DATA_MAP[activeUnit] || [];
     render();
   } catch (error) {
