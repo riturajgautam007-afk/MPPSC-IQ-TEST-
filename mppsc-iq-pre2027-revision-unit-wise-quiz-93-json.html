@@ -528,6 +528,42 @@ body.dark .statement-table th:first-child,body.dark .statement-table td:first-ch
 
 <style id="telegram-miniapp-compat">html{padding-top:env(safe-area-inset-top);background:#0b203d}body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.bottom{padding-bottom:calc(7px + env(safe-area-inset-bottom))!important}.topsticky{padding-top:env(safe-area-inset-top)}button,a{-webkit-tap-highlight-color:transparent} @media(max-width:600px){.bottom{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}}</style>
 <script id="telegram-miniapp-init">(function(){try{var tg=window.Telegram&&window.Telegram.WebApp;if(!tg)return;tg.ready();tg.expand();try{tg.setHeaderColor('#0b203d');tg.setBackgroundColor('#f5f7fa');if(tg.setBottomBarColor)tg.setBottomBarColor('#ffffff');}catch(e){}if(tg.BackButton){tg.BackButton.show();tg.BackButton.onClick(function(){try{tg.close()}catch(e){history.back()}});}if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();}catch(e){console.log('Telegram WebApp init:',e)}})();</script>
+
+<style id="sticky-golden-bottom-fix">
+/* Sticky quiz controls: anchored to the bottom golden frame */
+.bottom{
+  position:fixed!important;
+  left:0!important;right:0!important;bottom:0!important;
+  width:100%!important;z-index:9999!important;
+  display:flex!important;flex-wrap:wrap!important;
+  align-items:center!important;justify-content:space-between!important;
+  gap:5px!important;
+  padding:6px max(7px,env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-right))!important;
+  border-top:2px solid #e8c66d!important;
+  border-bottom:2px solid #e8c66d!important;
+  box-shadow:0 -5px 18px rgba(7,25,51,.16)!important;
+}
+.bottom>button,.bottom>.score-chip{
+  flex:1 1 0!important;min-width:0!important;
+}
+.bottom .mixbar{
+  order:2!important;flex:0 0 100%!important;width:100%!important;
+  display:flex!important;gap:6px!important;padding:2px 0 0!important;
+}
+.bottom .mixbar button{
+  flex:1 1 0!important;min-width:0!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+}
+.wrap{margin-bottom:170px!important}
+@media(max-width:600px){
+  .bottom{gap:4px!important;padding-top:5px!important;padding-bottom:calc(5px + env(safe-area-inset-bottom))!important}
+  .bottom>button,.bottom>.score-chip{font-size:10px!important;padding:8px 3px!important}
+  .bottom .mixbar{gap:5px!important}
+  .bottom .mixbar button{font-size:10px!important;padding:8px 4px!important}
+  .wrap{margin-bottom:155px!important}
+}
+</style>
+
 </body></html><style>
 /* Keep the program heading on one line across screen sizes */
 .header .title{white-space:nowrap;display:block;width:100%;font-size:clamp(11px,4.1vw,20px);line-height:1.2;letter-spacing:0;text-align:center;}
