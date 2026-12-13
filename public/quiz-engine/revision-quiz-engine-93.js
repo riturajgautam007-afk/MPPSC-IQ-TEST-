@@ -401,8 +401,24 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
    const needExp=!!sourceExplanation&&!alreadyTarget(sourceExplanation,target)&&!alreadyTarget(currentExplanation,target);
    if(!needQ&&!optionNeeds&&!needExp)continue;
    const key=unit+'|'+(q.__qid||i)+'|'+target+'|'+(qSource||sourceText(q.q??q.question??'',target));
-   if(cache[key]){const v=cache[key];if(target==='en'){q.en=q.question_en=v.q||q.en;q.options_en=v.o||q.options_en;if(v.e)q.explanation_en=v.e;}else{q.hi=q.question_hi=v.q||q.hi;q.options_hi=v.o||q.options_hi;if(v.e)q.explanation_hi=v.e;}continue;}
-   todo.push({q,i,key,target,qSource,sourceOptions,sourceExplanation,needQ,optionNeeds,needExp});
+   if(cache[key]){
+    const v=cache[key];
+    if(target==='en'){
+     if(v.q)q.en=q.question_en=v.q;
+     if(Array.isArray(v.o)){q.options_en=Array.isArray(q.options_en)?q.options_en:[];v.o.forEach((x,j)=>{if(x)q.options_en[j]=x;});}
+     if(v.e)q.explanation_en=v.e;
+    }else{
+     if(v.q)q.hi=q.question_hi=v.q;
+     if(Array.isArray(v.o)){q.options_hi=Array.isArray(q.options_hi)?q.options_hi:[];v.o.forEach((x,j)=>{if(x)q.options_hi[j]=x;});}
+     if(v.e)q.explanation_hi=v.e;
+    }
+   }
+   const cachedOptions=target==='en'?(q.options_en||q.english_options||q.option_en||[]):(q.options_hi||[]);
+   const remainingOptions=sourceOptions.some((o,j)=>!alreadyTarget(sourceText(cachedOptions[j]??'',target),target));
+   const remainingQ=!alreadyTarget(target==='en'?(q.question_en??q.en??''):(q.hi??q.question_hi??''),target)&&!!qSource;
+   const remainingExp=!!sourceExplanation&&!alreadyTarget(target==='en'?(q.explanation_en??''):(q.explanation_hi??''),target);
+   if(!remainingQ&&!remainingOptions&&!remainingExp)continue;
+   todo.push({q,i,key,target,qSource,sourceOptions,sourceExplanation,needQ:remainingQ,optionNeeds:remainingOptions,needExp:remainingExp});
   }
   if(!todo.length){status('',false);originalRender();return;}
   let done=0,failed=0;
