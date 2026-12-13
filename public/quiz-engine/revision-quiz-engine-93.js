@@ -57,17 +57,17 @@ function translationKey(q){return String(q?.q??q?.question??'').replace(/^(?:प
 function localizedQuestion(q){
  if(lang==='hi')return splitBilingual(q.q??q.question??'', 'hi')||splitBilingual(q.en??'', 'hi');
  const value=q.question_en??q.en??q.q_en??q.english_question??'';
- return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||'English translation unavailable for this question.';
+ return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||splitBilingual(q.q??q.question??'','hi')||'English translation pending…';
 }
 function localizedOption(q,o,index){
  if(lang==='hi')return splitBilingual(o,'hi');
  const list=q.options_en??q.option_en??q.english_options;
- if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||'English translation unavailable for this option.';
- if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||'English translation unavailable for this option.';
+ if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||splitBilingual(o,'hi')||'Translation pending…';
+ if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||splitBilingual(o,'hi')||'Translation pending…';
  const v=englishOnly(splitBilingual(o,'en'));
  if(v&&v!==String(o).trim())return v;
  const mapped=BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[1]?.[index];
- return mapped||'English translation unavailable for this option.';
+ return mapped||splitBilingual(o,'hi')||'Translation pending…';
 }
 function localizedDetail(q,kind){
  const keys=kind==='explanation'?['explanation_en','explain_en','solution_en','description_en','answer_explanation_en','exp_en','explanation','explain','solution','description','answer_explanation','exp']:kind==='note'?['notes_en','note_en','facts_en','important_facts_en','extra_en','notes','note','facts','important_facts','extra']:[kind+'_en',kind];
@@ -329,7 +329,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
  const hi=s=>typeof splitBilingual==='function'?splitBilingual(String(s??''),'hi'):String(s??'').split(/\s*\/\s*/)[0].trim();
  const hasEnglish=s=>/[A-Za-z]/.test(String(s||''))&&!/[\u0900-\u097F]/.test(String(s||''));
  function status(s,show=true){if(!notice){notice=document.createElement('div');notice.style.cssText='margin:8px auto;padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#eff6ff;color:#173b63;text-align:center;font:600 12px system-ui';const q=document.getElementById('questions');q?.parentNode?.insertBefore(notice,q);}notice.textContent=s;notice.style.display=show?'block':'none';}
- async function google(s){const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q='+encodeURIComponent(s);const r=await fetch(u,{mode:'cors'});if(!r.ok)throw Error('Google Translate '+r.status);const j=await r.json();return (j[0]||[]).map(x=>x[0]||'').join('');}
+ async function google(s){const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=hi&tl=en&dt=t&q='+encodeURIComponent(s);const r=await fetch(u,{mode:'cors'});if(!r.ok)throw Error('Google Translate '+r.status);const j=await r.json();return (j[0]||[]).map(x=>x[0]||'').join('');}
  const originalRender=render;
  async function translatePage(){
   if(lang!=='en'||!Array.isArray(DATA)||!DATA.length)return;
@@ -342,7 +342,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
    if(cache[key]){q.en=q.question_en=cache[key][0];q.options_en=cache[key][1];if(cache[key][2])q.explanation_en=cache[key][2];continue;}
    if(!hasEnglish(q.en||q.question_en||q.q_en||q.english_question))todo.push([q,i,key,source]);
   }
-  if(!todo.length){status('',false);return;}
+  if(!todo.length){status('',false);originalRender();return;}
   status('Google Translate से इस पेज के प्रश्नों का English अनुवाद हो रहा है…');
   let done=0,failed=0;
   for(let n=0;n<todo.length;n+=2){
