@@ -320,54 +320,79 @@ function revisionBookmarks(){try{const v=JSON.parse(localStorage.getItem(REVISIO
 function revisionBookmarkExists(unit,index){return revisionBookmarks().some(x=>Number(x.unit)===Number(unit)&&Number(x.index)===Number(index));}
 function toggleRevisionBookmark(unit,index,button){const rows=revisionBookmarks(),pos=rows.findIndex(x=>Number(x.unit)===Number(unit)&&Number(x.index)===Number(index));if(pos>=0)rows.splice(pos,1);else{const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;rows.unshift({unit,index,question:q.q||'',english:q.question_en||q.en||'',options:q.options||[],options_en:q.options_en||[],answer:q.answer,savedAt:new Date().toISOString()});}try{localStorage.setItem(REVISION_BOOKMARK_KEY,JSON.stringify(rows));}catch(e){alert(lang==='hi'?'बुकमार्क सेव नहीं हो सका।':'Could not save bookmark.');return;}const active=pos<0;button.classList.toggle('saved',active);button.textContent=active?(lang==='hi'?'🔖✓ बुकमार्क किया':'🔖✓ Bookmarked'):(lang==='hi'?'🔖 बुकमार्क':'🔖 Bookmark');}
 async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;const en=lang==='en';const reason=prompt(en?'What is wrong with this question?\\nWrong answer / Question / Options / Language':'इस प्रश्न में क्या समस्या है?\\nगलत उत्तर / प्रश्न / विकल्प / भाषा');if(!reason||!reason.trim())return;const message=`MPPSC IQ Revision Quiz · UNIT ${String(unit).padStart(2,'0')} · ${en?'Question':'प्रश्न'} ${index+1}\n${en?'Issue':'समस्या'}: ${reason.trim()}\n${en?'Question':'प्रश्न'}: ${en?localizedQuestion(q):(q.q||'')}\n${en?'Options':'विकल्प'}: ${(q.options||[]).map((o,i)=>localizedOption(q,o,i)).join(' | ')}\n${en?'Answer key':'उत्तर कुंजी'}: ${Number(q.answer)+1}`;try{const response=await fetch('/api/support',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:'Quiz Question Report',message})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||(en?'Report could not be sent':'रिपोर्ट भेजी नहीं जा सकी'));alert(en?'Question report submitted.':'प्रश्न रिपोर्ट भेज दी गई है।');}catch(error){alert(error.message||(en?'Could not submit report.':'रिपोर्ट भेजने में समस्या हुई।'));}}
-/* Google Translate inside the Telegram quiz Mini App. */
+/* Bidirectional Google Translate for the Telegram quiz Mini App. */
 (function(){
  if(window.__iqGoogleTranslate)return;
  window.__iqGoogleTranslate=true;
- const KEY='mppscIqGoogleTranslateCache_v1';let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
+ const KEY='mppscIqGoogleTranslateCache_v2';let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
  let token=0,notice=null;
- const hi=s=>typeof splitBilingual==='function'?splitBilingual(String(s??''),'hi'):String(s??'').split(/\s*\/\s*/)[0].trim();
- const hasEnglish=s=>/[A-Za-z]/.test(String(s||''))&&!/[\u0900-\u097F]/.test(String(s||''));
- function status(s,show=true){if(!notice){notice=document.createElement('div');notice.style.cssText='margin:8px auto;padding:9px;border:1px solid #cbd5e1;border-radius:9px;background:#eff6ff;color:#173b63;text-align:center;font:600 12px system-ui';const q=document.getElementById('questions');q?.parentNode?.insertBefore(notice,q);}notice.textContent=s;notice.style.display=show?'block':'none';}
- async function google(s){const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=hi&tl=en&dt=t&q='+encodeURIComponent(s);const r=await fetch(u,{mode:'cors'});if(!r.ok)throw Error('Google Translate '+r.status);const j=await r.json();return (j[0]||[]).map(x=>x[0]||'').join('');}
+ const hasHi=s=>/[\\u0900-\\u097F]/.test(String(s||''));
+ const hasEn=s=>/[A-Za-z]/.test(String(s||''));
+ const raw=s=>typeof s==='string'?s.trim():'';
+ function status(s,show=false){if(!notice){notice=document.createElement('div');notice.style.cssText='margin:8px auto;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#eff6ff;color:#173b63;text-align:center;font:600 12px system-ui';const q=document.getElementById('questions');q?.parentNode?.insertBefore(notice,q);}notice.textContent=s;notice.style.display=show?'block':'none';}
+ function sourceText(value,target){
+  if(value&&typeof value==='object')value=target==='en'?(value.hi??value.hindi??value.en??value.english??''):(value.en??value.english??value.hi??value.hindi??'');
+  const s=raw(value);if(!s)return '';
+  const parts=s.split(/\\s+\\/\\s+/);
+  if(parts.length>1)return target==='en'?parts[0].trim():parts.slice(1).join(' / ').trim();
+  return s;
+ }
+ function alreadyTarget(s,target){return target==='hi'?hasHi(s):hasEn(s)&&!hasHi(s);}
+ async function google(s,target){const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl='+target+'&dt=t&q='+encodeURIComponent(s);const r=await fetch(u,{mode:'cors'});if(!r.ok)throw Error('Google Translate '+r.status);const j=await r.json();return (j[0]||[]).map(x=>x[0]||'').join('').trim();}
  const originalRender=render;
  async function translatePage(){
-  if(lang!=='en'||!Array.isArray(DATA)||!DATA.length)return;
-  const id=++token,unit=activeUnit,dataRef=DATA,start=reviewMode?reviewIds[reviewPos]:unitWrongMode?currentIndex:Math.floor(currentIndex/PER)*PER,end=Math.min(DATA.length,reviewMode||unitWrongMode?start+1:start+PER);
+  if(!Array.isArray(DATA)||!DATA.length)return;
+  const target=lang==='en'?'en':'hi',id=++token,unit=activeUnit,dataRef=DATA;
+  const startIndex=reviewMode?reviewIds[reviewPos]:unitWrongMode?currentIndex:Math.floor(currentIndex/PER)*PER;
+  const endIndex=Math.min(DATA.length,reviewMode||unitWrongMode?startIndex+1:startIndex+PER);
   const todo=[];
-  for(let i=Math.max(0,start);i<end;i++){
-   const q=DATA[i];if(!q)continue;const source=hi(q.q||q.question||''),key=unit+'|'+i+'|'+source;
-   const built=typeof BUILTIN_ENGLISH_TRANSLATIONS!=='undefined'?BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]:null;
-   if(built){q.en=q.question_en=built[0];q.options_en=built[1];if(built[2])q.explanation_en=built[2];continue;}
-   if(cache[key]){q.en=q.question_en=cache[key][0];q.options_en=cache[key][1];if(cache[key][2])q.explanation_en=cache[key][2];continue;}
-   if(!hasEnglish(q.en||q.question_en||q.q_en||q.english_question))todo.push([q,i,key,source]);
+  for(let i=Math.max(0,startIndex);i<endIndex;i++){
+   const q=DATA[i];if(!q)continue;
+   const qSource=target==='en'?sourceText(q.q??q.question,target):sourceText(q.en??q.question_en??q.q_en??q.english_question,target);
+   const qCurrent=target==='en'?(q.question_en??q.en??q.q_en??q.english_question):(q.hi??q.question_hi??q.q_hi);
+   const options=target==='en'?(q.options||[]):(q.options_en||q.english_options||q.option_en||[]);
+   const sourceOptions=target==='en'?(q.options||[]):(Array.isArray(options)?options:[]);
+   const sourceExplanation=target==='en'?(q.explanation??q.explain??q.solution??''):(q.explanation_en??q.explain_en??q.solution_en??'');
+   const currentExplanation=target==='en'?(q.explanation_en??q.explain_en??q.solution_en):(q.explanation??q.explain??q.solution);
+   const optionNeeds=sourceOptions.some((o,j)=>!alreadyTarget(target==='en'?sourceText(o,'en'):sourceText(o,'hi'),target));
+   const needQ=!alreadyTarget(qCurrent,target)&&!!qSource;
+   const needExp=!!sourceExplanation&&!alreadyTarget(sourceExplanation,target)&&!alreadyTarget(currentExplanation,target);
+   if(!needQ&&!optionNeeds&&!needExp)continue;
+   const key=unit+'|'+(q.__qid||i)+'|'+target+'|'+(qSource||sourceText(q.q??q.question??'',target));
+   if(cache[key]){const v=cache[key];if(target==='en'){q.en=q.question_en=v.q||q.en;q.options_en=v.o||q.options_en;if(v.e)q.explanation_en=v.e;}else{q.hi=q.question_hi=v.q||q.hi;q.options_hi=v.o||q.options_hi;if(v.e)q.explanation_hi=v.e;}continue;}
+   todo.push({q,i,key,target,qSource,sourceOptions,sourceExplanation,needQ,optionNeeds,needExp});
   }
   if(!todo.length){status('',false);originalRender();return;}
-  status('Google Translate से इस पेज के प्रश्नों का English अनुवाद हो रहा है…');
   let done=0,failed=0;
   for(let n=0;n<todo.length;n+=2){
-   if(id!==token||lang!=='en'||DATA!==dataRef||activeUnit!==unit)return;
-   await Promise.all(todo.slice(n,n+2).map(async([q,i,key,source])=>{
+   if(id!==token||lang!==(target==='en'?'en':'hi')||DATA!==dataRef||activeUnit!==unit)return;
+   await Promise.all(todo.slice(n,n+2).map(async item=>{
     try{
-     const options=(q.options||[]).map(hi),explanation=hi(q.explanation||q.explain||q.solution||''),parts=[source,...options,explanation],sep='MPPSCIQSEP2026';
-     let values=[];try{values=(await google(parts.join('\n'+sep+'\n'))).split(sep).map(x=>x.trim());}catch(e){}
-     if(values.length!==6){values=[];for(const part of parts)values.push(part?await google(part):'');}
-     if(id!==token||lang!=='en'||DATA!==dataRef)return;
-     if(values.length!==6||values.slice(0,5).some(x=>!x))throw Error('Incomplete translation');
-     q.en=q.question_en=values[0];q.options_en=values.slice(1,5);if(values[5])q.explanation_en=values[5];
-     cache[key]=[values[0],values.slice(1,5),values[5]||''];try{localStorage.setItem(KEY,JSON.stringify(cache));}catch(e){}
+     const {q,key,qSource,sourceOptions,sourceExplanation,needQ,target}=item;
+     const values=[];
+     if(needQ)values.push(['q',qSource]);
+     sourceOptions.forEach((o,j)=>{if(!alreadyTarget(sourceText(o,target),target))values.push(['o'+j,sourceText(o,target));});
+     if(sourceExplanation&&!alreadyTarget(sourceExplanation,target))values.push(['e',sourceExplanation]);
+     const sep='MPPSCIQSEP2026';let translated=[];
+     try{translated=(await google(values.map(x=>x[1]).join('\\n'+sep+'\\n'),target)).split(sep).map(x=>x.trim());}catch(e){}
+     if(translated.length!==values.length){translated=[];for(const v of values)translated.push(await google(v[1],target));}
+     if(id!==token||DATA!==dataRef)return;
+     const result={q:'',o:[],e:''};
+     values.forEach((v,j)=>{const t=translated[j];if(!t)throw Error('Empty translation');if(v[0]==='q')result.q=t;else if(v[0]==='e')result.e=t;else result.o[Number(v[0].slice(1))]=t;});
+     if(target==='en'){if(result.q)q.en=q.question_en=result.q;if(result.o.length){q.options_en=q.options_en||[];result.o.forEach((v,j)=>{if(v)q.options_en[j]=v;});}if(result.e)q.explanation_en=result.e;}
+     else{if(result.q)q.hi=q.question_hi=result.q;if(result.o.length){q.options_hi=q.options_hi||[];result.o.forEach((v,j)=>{if(v)q.options_hi[j]=v;});}if(result.e)q.explanation_hi=result.e;}
+     cache[key]=result;try{localStorage.setItem(KEY,JSON.stringify(cache));}catch(e){}
      done++;
-    }catch(e){failed++;console.warn('Google Translate failed:',i,e.message);}
+    }catch(e){failed++;console.warn('Bidirectional translation failed:',item.i,e.message);}
    }));
    if(id!==token)return;
-   status('Google Translate: '+done+'/'+todo.length+' प्रश्नों का अनुवाद पूरा'+(failed?' · '+failed+' असफल':''));
   }
-  if(id===token&&lang==='en'){status(failed?'कुछ प्रश्नों का अनुवाद नहीं हो पाया। Retry के लिए English बटन फिर दबाएँ।':'इस पेज के सभी प्रश्न Google Translate से अनुवादित हैं।');originalRender();}
+  if(id===token){status('',false);originalRender();}
  }
- render=function(){originalRender();if(lang==='en')translatePage().catch(e=>status('Google Translate अभी उपलब्ध नहीं है। इंटरनेट कनेक्शन जाँचें।'));else{token++;status('',false);}};
+ render=function(){originalRender();translatePage().catch(e=>{console.warn('Google Translate:',e);status('',false);});};
  const originalSetLang=setLang;
  setLang=function(v){originalSetLang(v);const b=document.getElementById('enBtn');if(b)b.textContent='🌐 Google Translate';};
-})();
+})(); 
 (async function bootRevisionQuizFromJson(){
   try {
     // Load only the question bank on startup. English translation data is deferred until requested.
