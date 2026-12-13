@@ -85,17 +85,17 @@ function translationKey(q){return String(q?.q??q?.question??'').replace(/^(?:प
 function localizedQuestion(q){
  if(lang==='hi')return splitBilingual(q.q??q.question??'', 'hi')||splitBilingual(q.en??'', 'hi');
  const value=q.question_en??q.en??q.q_en??q.english_question??'';
- return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||splitBilingual(q.q??q.question??'','hi')||'English translation pending…';
+ return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||splitBilingual(q.q??q.question??'','hi')||'';
 }
 function localizedOption(q,o,index){
  if(lang==='hi')return splitBilingual(o,'hi');
  const list=q.options_en??q.option_en??q.english_options;
- if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||splitBilingual(o,'hi')||'Translation pending…';
- if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||splitBilingual(o,'hi')||'Translation pending…';
+ if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||splitBilingual(o,'hi')||'';
+ if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||splitBilingual(o,'hi')||'';
  const v=englishOnly(splitBilingual(o,'en'));
  if(v&&v!==String(o).trim())return v;
  const mapped=BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[1]?.[index];
- return mapped||splitBilingual(o,'hi')||'Translation pending…';
+ return mapped||splitBilingual(o,'hi')||'';
 }
 function localizedDetail(q,kind){
  const keys=kind==='explanation'?['explanation_en','explain_en','solution_en','description_en','answer_explanation_en','exp_en','explanation','explain','solution','description','answer_explanation','exp']:kind==='note'?['notes_en','note_en','facts_en','important_facts_en','extra_en','notes','note','facts','important_facts','extra']:[kind+'_en',kind];
@@ -374,7 +374,21 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
   const startIndex=reviewMode?reviewIds[reviewPos]:unitWrongMode?currentIndex:Math.floor(currentIndex/PER)*PER;
   const endIndex=Math.min(DATA.length,reviewMode||unitWrongMode?startIndex+1:startIndex+PER);
   const todo=[];
-  for(let i=Math.max(0,startIndex);i<endIndex;i++){
+  let candidateIndices=[];
+  if(target==='en'&&!reviewMode&&!unitWrongMode){
+   const cards=document.querySelectorAll('#questions .card[id^="qcard-"]');
+   const vh=window.innerHeight||document.documentElement.clientHeight||800;
+   cards.forEach(card=>{
+    const rect=card.getBoundingClientRect();
+    if(rect.bottom>=-220&&rect.top<=vh+220){
+     const n=Number(card.id.slice(6));
+     if(Number.isInteger(n)&&n>=startIndex&&n<endIndex)candidateIndices.push(n);
+    }
+   });
+  }else{
+   for(let n=Math.max(0,startIndex);n<endIndex;n++)candidateIndices.push(n);
+  }
+  for(const i of candidateIndices){
    const q=DATA[i];if(!q)continue;
    const qSource=target==='en'?sourceText(q.q??q.question,target):sourceText(q.en??q.question_en??q.q_en??q.english_question,target);
    const qCurrent=target==='en'?(q.question_en??q.en??q.q_en??q.english_question):(q.hi??q.question_hi??q.q_hi);
@@ -402,7 +416,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
      sourceOptions.forEach((o,j)=>{if(!alreadyTarget(sourceText(o,target),target))values.push(['o'+j,sourceText(o,target)]);});
      if(sourceExplanation&&!alreadyTarget(sourceExplanation,target))values.push(['e',sourceExplanation]);
      const sep='MPPSCIQSEP2026';let translated=[];
-     try{translated=(await google(values.map(x=>x[1]).join('\\n'+sep+'\\n'),target)).split(sep).map(x=>x.trim());}catch(e){}
+     try{translated=(await google(values.map(x=>x[1]).join('\n'+sep+'\n'),target)).split(sep).map(x=>x.trim());}catch(e){}
      if(translated.length!==values.length){translated=[];for(const v of values)translated.push(await google(v[1],target));}
      if(id!==token||DATA!==dataRef)return;
      const result={q:'',o:[],e:''};
@@ -417,7 +431,26 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
   }
   if(id===token){status('',false);originalRender();}
  }
- render=function(){originalRender();translatePage().catch(e=>{console.warn('Google Translate:',e);status('',false);});};
+ let translateObserver=null,translateScheduleTimer=0;
+ function scheduleVisibleTranslation(){
+  clearTimeout(translateScheduleTimer);
+  translateScheduleTimer=setTimeout(()=>translatePage().catch(e=>{console.warn('Google Translate:',e);status('',false);}),180);
+ }
+ function observeVisibleCards(){
+  if(translateObserver){translateObserver.disconnect();translateObserver=null;}
+  if(lang!=='en'||!('IntersectionObserver' in window))return;
+  translateObserver=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting))scheduleVisibleTranslation();
+  },{root:null,rootMargin:'220px 0px',threshold:0});
+  document.querySelectorAll('#questions .card[id^="qcard-"]').forEach(card=>translateObserver.observe(card));
+ }
+ render=function(){
+  originalRender();
+  observeVisibleCards();
+  translatePage().catch(e=>{console.warn('Google Translate:',e);status('',false);});
+ };
+ window.addEventListener('scroll',()=>{if(lang==='en')scheduleVisibleTranslation();},{passive:true});
+ window.addEventListener('resize',()=>{if(lang==='en')scheduleVisibleTranslation();},{passive:true});
  const originalSetLang=setLang;
  setLang=function(v){originalSetLang(v);const b=document.getElementById('enBtn');if(b)b.textContent='🌐 Google Translate';};
 })(); 
