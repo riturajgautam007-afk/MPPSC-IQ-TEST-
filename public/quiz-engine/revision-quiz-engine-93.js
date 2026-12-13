@@ -371,7 +371,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
      const {q,key,qSource,sourceOptions,sourceExplanation,needQ,target}=item;
      const values=[];
      if(needQ)values.push(['q',qSource]);
-     sourceOptions.forEach((o,j)=>{if(!alreadyTarget(sourceText(o,target),target))values.push(['o'+j,sourceText(o,target));});
+     sourceOptions.forEach((o,j)=>{if(!alreadyTarget(sourceText(o,target),target))values.push(['o'+j,sourceText(o,target)]);});
      if(sourceExplanation&&!alreadyTarget(sourceExplanation,target))values.push(['e',sourceExplanation]);
      const sep='MPPSCIQSEP2026';let translated=[];
      try{translated=(await google(values.map(x=>x[1]).join('\\n'+sep+'\\n'),target)).split(sep).map(x=>x.trim());}catch(e){}
