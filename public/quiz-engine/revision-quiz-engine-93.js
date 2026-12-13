@@ -93,7 +93,7 @@ function applyLanguageUI(){
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function setLang(l){lang=l;document.getElementById('hiBtn').classList.toggle('active',l==='hi');document.getElementById('enBtn').classList.toggle('active',l==='en');applyLanguageUI();render();if(l==='en')loadUnit6Translations().then(()=>{if(lang==='en')render();});}
-function choose(i,k){if(answers[i]!==undefined||reviewMode)return;currentIndex=i;answers[i]=k;recordPerformance(DATA[i],i,k);render();clearTimeout(autoTimer);autoTimer=setTimeout(()=>{const pageEnd=unitWrongMode?DATA.length:Math.min(Math.floor(i/PER)*PER+PER,DATA.length);if(i+1<pageEnd){currentIndex=i+1;render();const next=document.getElementById('qcard-'+currentIndex);if(next)next.scrollIntoView({behavior:'smooth',block:'start'});}},750)}
+function choose(i,k){if(answers[i]!==undefined||reviewMode)return;currentIndex=i;answers[i]=k;recordPerformance(DATA[i],i,k);render();clearTimeout(autoTimer);autoTimer=setTimeout(()=>{const pageEnd=unitWrongMode?DATA.length:Math.min(Math.floor(i/PER)*PER+PER,DATA.length);if(i+1<pageEnd){currentIndex=i+1;render();const next=document.getElementById('qcard-'+currentIndex);if(next)next.scrollIntoView({behavior:'auto',block:'start'});}},120)}
 
 function matchTable(q, questionIndex){
  const special={
