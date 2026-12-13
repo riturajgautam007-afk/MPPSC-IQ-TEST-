@@ -326,14 +326,14 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
  window.__iqGoogleTranslate=true;
  const KEY='mppscIqGoogleTranslateCache_v2';let cache={};try{cache=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){}
  let token=0,notice=null;
- const hasHi=s=>/[\\u0900-\\u097F]/.test(String(s||''));
+ const hasHi=s=>/[\u0900-\u097F]/.test(String(s||''));
  const hasEn=s=>/[A-Za-z]/.test(String(s||''));
  const raw=s=>typeof s==='string'?s.trim():'';
  function status(s,show=false){if(!notice){notice=document.createElement('div');notice.style.cssText='margin:8px auto;padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#eff6ff;color:#173b63;text-align:center;font:600 12px system-ui';const q=document.getElementById('questions');q?.parentNode?.insertBefore(notice,q);}notice.textContent=s;notice.style.display=show?'block':'none';}
  function sourceText(value,target){
   if(value&&typeof value==='object')value=target==='en'?(value.hi??value.hindi??value.en??value.english??''):(value.en??value.english??value.hi??value.hindi??'');
   const s=raw(value);if(!s)return '';
-  const parts=s.split(/\\s+\\/\\s+/);
+  const parts=s.split(/\s+\/\s+/);
   if(parts.length>1)return target==='en'?parts[0].trim():parts.slice(1).join(' / ').trim();
   return s;
  }
