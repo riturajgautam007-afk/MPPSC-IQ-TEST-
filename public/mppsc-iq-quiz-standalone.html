@@ -540,7 +540,13 @@ function splitBilingual(value,l){
  if(typeof value==='object'&&!Array.isArray(value))return String(l==='en'?(value.en??value.english??''):(value.hi??value.hindi??''));
  const raw=String(value).trim();if(!raw)return '';
  const parts=raw.split(/\s+\/\s+/);
- if(parts.length>1)return (l==='hi'?parts[0]:parts.slice(1).join(' / ')).trim();
+ if(parts.length>1){
+  const first=parts[0].trim(),rest=parts.slice(1).join(' / ').trim();
+  const firstIsHindi=/[\u0900-\u097F]/.test(first),restIsHindi=/[\u0900-\u097F]/.test(rest);
+  if(firstIsHindi&&!restIsHindi)return (l==='hi'?first:rest).trim();
+  if(!firstIsHindi&&restIsHindi)return (l==='hi'?rest:first).trim();
+  return (l==='hi'?first:rest).trim();
+ }
  return raw;
 }
 function englishOnly(value){const s=String(value??'').trim();return /[\u0900-\u097F]/.test(s)?'':s;}
