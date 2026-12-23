@@ -373,6 +373,42 @@ body.dark .statement-table th:first-child,body.dark .statement-table td:first-ch
 .performance-panel .wrong-unit-button:active{transform:scale(.96)}.performance-panel .wrong-unit-button b{font-size:10px;letter-spacing:.2px;color:#e8c477}.performance-panel .wrong-unit-button strong{font-size:20px;line-height:1.05;color:#fff}.performance-panel .wrong-unit-button span{font-size:9px;color:#c3cedd}.performance-panel .wrong-unit-button:disabled{opacity:.42;filter:saturate(.45);cursor:not-allowed;border-style:dashed}
 @media(max-width:420px){.performance-panel .wrong-unit-grid{gap:6px}.performance-panel .wrong-unit-button{min-height:73px;padding:6px 2px;border-radius:8px}.performance-panel .wrong-unit-button b{font-size:9px}.performance-panel .wrong-unit-button strong{font-size:18px}.performance-panel .wrong-unit-button span{font-size:8px}}
 
+
+/* Responsive shell: phone, tablet and desktop */
+html{width:100%;min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;min-width:320px;min-height:100vh;min-height:100dvh;overflow-x:hidden}
+img,video,iframe,canvas,svg{max-width:100%}
+button,input,select,textarea{max-width:100%}
+.wrap{width:min(100% - 24px,1320px);max-width:1320px;margin-left:auto;margin-right:auto}
+#questions{width:100%;max-width:1080px;margin-left:auto;margin-right:auto}
+.card{min-width:0;overflow-wrap:anywhere}
+.option{min-width:0;overflow-wrap:anywhere}
+.match-table-wrap,.table-wrap,.table-responsive{max-width:100%;overflow-x:auto}
+.bottom{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));}
+@media (min-width: 1024px){
+  .header{padding:26px 24px 28px}
+  .brand{margin-bottom:20px}
+  .langbar{justify-content:center;padding:10px 24px}
+  .langbar button{flex:0 1 220px;max-width:260px;min-height:42px;font-size:16px}
+  .wrap{width:min(100% - 64px,1440px);margin-top:22px;margin-bottom:104px}
+  #questions{max-width:1080px}
+  .card{padding:20px 24px;margin-bottom:14px}
+  .bottom{justify-content:center;gap:12px;padding:10px 24px calc(10px + env(safe-area-inset-bottom))}
+  .bottom button,.bottom .score-chip{flex:0 1 150px;min-height:40px;font-size:13px;padding:9px 14px}
+}
+@media (min-width: 641px) and (max-width: 1023px){
+  .wrap{width:calc(100% - 36px);max-width:1000px}
+  .card{padding:18px}
+  .bottom{gap:8px;padding-left:16px;padding-right:16px}
+  .bottom button,.bottom .score-chip{font-size:12px;padding:8px 10px}
+}
+@media (max-width: 640px){
+  .wrap{width:calc(100% - 16px);margin-top:10px;margin-bottom:94px;padding-left:0;padding-right:0}
+  .card{max-width:100%;padding:12px}
+  .qtext,.option,.feedback{overflow-wrap:anywhere;word-break:normal}
+  .bottom{gap:4px;padding-left:max(4px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+}
+
 </style><style>
 /* MPPSC IQ Candidate Analysis — premium midnight theme */
 .performance-panel{position:relative;isolation:isolate;overflow:hidden;max-width:780px!important;padding:clamp(16px,3vw,28px)!important;border:1px solid rgba(231,198,108,.72)!important;border-radius:22px!important;background:radial-gradient(ellipse at 8% 0%,rgba(35,83,133,.55),transparent 42%),radial-gradient(ellipse at 100% 100%,rgba(128,91,34,.16),transparent 38%),linear-gradient(145deg,#07172c 0%,#0c2341 48%,#102d50 100%)!important;box-shadow:0 18px 42px rgba(3,13,28,.28),inset 0 1px 0 rgba(255,255,255,.09)!important;color:#eaf1fb!important;text-align:center}
@@ -528,6 +564,29 @@ body.dark .statement-table th:first-child,body.dark .statement-table td:first-ch
 
 <style id="telegram-miniapp-compat">html{padding-top:env(safe-area-inset-top);background:#0b203d}body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}.bottom{padding-bottom:calc(7px + env(safe-area-inset-bottom))!important}.topsticky{padding-top:env(safe-area-inset-top)}button,a{-webkit-tap-highlight-color:transparent} @media(max-width:600px){.bottom{padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right))}}</style>
 <script id="telegram-miniapp-init">(function(){try{var tg=window.Telegram&&window.Telegram.WebApp;if(!tg)return;tg.ready();tg.expand();try{tg.setHeaderColor('#0b203d');tg.setBackgroundColor('#f5f7fa');if(tg.setBottomBarColor)tg.setBottomBarColor('#ffffff');}catch(e){}if(tg.BackButton){tg.BackButton.show();tg.BackButton.onClick(function(){try{tg.close()}catch(e){history.back()}});}if(tg.disableVerticalSwipes)tg.disableVerticalSwipes();}catch(e){console.log('Telegram WebApp init:',e)}})();</script>
+
+<script>
+/* Ask Telegram to use the full available Mini App viewport when supported. */
+(function(){
+  function expandMiniApp(){
+    try{
+      var app=window.Telegram&&window.Telegram.WebApp;
+      if(!app)return;
+      app.ready();
+      if(typeof app.expand==="function")app.expand();
+      if(typeof app.requestFullscreen==="function"){
+        try{app.requestFullscreen();}catch(e){}
+      }
+    }catch(e){}
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",expandMiniApp,{once:true});
+  else expandMiniApp();
+  window.addEventListener("resize",function(){
+    document.documentElement.style.setProperty("--app-height",(window.visualViewport?window.visualViewport.height:window.innerHeight)+"px");
+  });
+})();
+</script>
+
 </body></html><style>
 /* Keep the program heading on one line across screen sizes */
 .header .title{white-space:nowrap;display:block;width:100%;font-size:clamp(11px,4.1vw,20px);line-height:1.2;letter-spacing:0;text-align:center;}
