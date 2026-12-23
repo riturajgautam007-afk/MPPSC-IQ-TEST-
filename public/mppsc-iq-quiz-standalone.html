@@ -569,34 +569,33 @@ function loadUnit6Translations(){
 }
 function translationKey(q){return String(q?.q??q?.question??'').replace(/^(?:प्रश्न|Question)\\s*\\d+\\.\\s*/i,'').trim();}
 function localizedQuestion(q){
- if(lang==='hi')return splitBilingual(q.q??q.question??'', 'hi')||splitBilingual(q.en??'', 'hi');
+ if(lang==='hi'){
+  const candidates=[q.question_hi,q.q_hi,q.hindi_question,q.questionHindi,q.hi,q.hindi,q.q,q.question,q.en];
+  for(const item of candidates){
+   const value=splitBilingual(item,'hi');
+   if(value&&/[\\u0900-\\u097F]/.test(value))return value;
+  }
+  return 'इस प्रश्न का हिंदी अनुवाद उपलब्ध नहीं है।';
+ }
  const value=q.question_en??q.en??q.q_en??q.english_question??'';
- return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||splitBilingual(q.q??q.question??'','hi')||'';
+ return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||'English translation unavailable for this question.';
 }
 function localizedOption(q,o,index){
- const source=splitBilingual(o,lang);
  if(lang==='hi'){
-  if(source&&/[\u0900-\u097F]/.test(source))return source;
-  const hiList=q.options_hi??q.option_hi??q.hindi_options;
-  if(Array.isArray(hiList)&&hiList[index]!=null){
-   const hi=splitBilingual(hiList[index],'hi');
-   if(hi)return hi;
+  const candidates=[o,q.options_hi?.[index],q.option_hi?.[index],q.hindi_options?.[index]];
+  for(const item of candidates){
+   const value=splitBilingual(item,'hi');
+   if(value&&/[\\u0900-\\u097F]/.test(value))return value;
   }
-  return source||String(o??'');
+  return 'इस विकल्प का हिंदी अनुवाद उपलब्ध नहीं है।';
  }
- const direct=englishOnly(splitBilingual(o,'en'));
- if(direct)return direct;
  const list=q.options_en??q.option_en??q.english_options;
- if(Array.isArray(list)&&list[index]!=null){
-  const en=englishOnly(splitBilingual(list[index],'en'));
-  if(en)return en;
- }
- if(o&&typeof o==='object'){
-  const en=englishOnly(splitBilingual(o,'en'));
-  if(en)return en;
- }
+ if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||'English translation unavailable for this option.';
+ if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||'English translation unavailable for this option.';
+ const v=englishOnly(splitBilingual(o,'en'));
+ if(v&&v!==String(o).trim())return v;
  const mapped=BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[1]?.[index];
- return mapped||source||'';
+ return mapped||'English translation unavailable for this option.';
 }
 function localizedDetail(q,kind){
  const keys=kind==='explanation'?['explanation_en','explain_en','solution_en','description_en','answer_explanation_en','exp_en','explanation','explain','solution','description','answer_explanation','exp']:kind==='note'?['notes_en','note_en','facts_en','important_facts_en','extra_en','notes','note','facts','important_facts','extra']:[kind+'_en',kind];
