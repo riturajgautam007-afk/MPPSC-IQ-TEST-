@@ -314,3 +314,23 @@ function revisionBookmarks(){try{const v=JSON.parse(localStorage.getItem(REVISIO
 function revisionBookmarkExists(unit,index){return revisionBookmarks().some(x=>Number(x.unit)===Number(unit)&&Number(x.index)===Number(index));}
 function toggleRevisionBookmark(unit,index,button){const rows=revisionBookmarks(),pos=rows.findIndex(x=>Number(x.unit)===Number(unit)&&Number(x.index)===Number(index));if(pos>=0)rows.splice(pos,1);else{const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;rows.unshift({unit,index,question:q.q||'',english:q.question_en||q.en||'',options:q.options||[],options_en:q.options_en||[],answer:q.answer,savedAt:new Date().toISOString()});}try{localStorage.setItem(REVISION_BOOKMARK_KEY,JSON.stringify(rows));}catch(e){alert(lang==='hi'?'बुकमार्क सेव नहीं हो सका।':'Could not save bookmark.');return;}const active=pos<0;button.classList.toggle('saved',active);button.textContent=active?(lang==='hi'?'🔖✓ बुकमार्क किया':'🔖✓ Bookmarked'):(lang==='hi'?'🔖 बुकमार्क':'🔖 Bookmark');}
 async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;const en=lang==='en';const reason=prompt(en?'What is wrong with this question?\\nWrong answer / Question / Options / Language':'इस प्रश्न में क्या समस्या है?\\nगलत उत्तर / प्रश्न / विकल्प / भाषा');if(!reason||!reason.trim())return;const message=`MPPSC IQ Revision Quiz · UNIT ${String(unit).padStart(2,'0')} · ${en?'Question':'प्रश्न'} ${index+1}\n${en?'Issue':'समस्या'}: ${reason.trim()}\n${en?'Question':'प्रश्न'}: ${en?localizedQuestion(q):(q.q||'')}\n${en?'Options':'विकल्प'}: ${(q.options||[]).map((o,i)=>localizedOption(q,o,i)).join(' | ')}\n${en?'Answer key':'उत्तर कुंजी'}: ${Number(q.answer)+1}`;try{const response=await fetch('/api/support',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:'Quiz Question Report',message})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||(en?'Report could not be sent':'रिपोर्ट भेजी नहीं जा सकी'));alert(en?'Question report submitted.':'प्रश्न रिपोर्ट भेज दी गई है।');}catch(error){alert(error.message||(en?'Could not submit report.':'रिपोर्ट भेजने में समस्या हुई।'));}}
+
+
+// Load the live question bank before enabling unit navigation.
+(async function bootRevisionQuizFromJson(){
+  const host=document.getElementById('questions');
+  try{
+    const response=await fetch('./quiz-data/revision-units-93.json?v=20261223-livefix1',{cache:'no-store'});
+    if(!response.ok) throw new Error('Question bank request failed ('+response.status+')');
+    const payload=await response.json();
+    if(!payload || !payload.units || typeof payload.units!=='object') throw new Error('Question bank format is invalid');
+    Object.assign(UNIT_DATA_MAP,payload.units);
+    if(typeof applySavedQuestionEdits==='function') applySavedQuestionEdits();
+    DATA=(UNIT_DATA_MAP[activeUnit]||[]).map((q,i)=>({...q,__unit:activeUnit,__qid:`${activeUnit}:${i}`}));
+    updateUnitButtons(activeUnit);
+    render();
+  }catch(error){
+    console.error('MPPSC IQ question bank load failed:',error);
+    if(host) host.innerHTML='<div class="unit-empty">प्रश्न लोड नहीं हो पाए। इंटरनेट कनेक्शन जाँचें और Refresh करें।<br><small>'+String(error.message||error)+'</small></div>';
+  }
+})();
