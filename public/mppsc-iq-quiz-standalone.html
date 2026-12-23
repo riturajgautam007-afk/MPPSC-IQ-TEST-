@@ -574,14 +574,29 @@ function localizedQuestion(q){
  return englishOnly(splitBilingual(value,'en'))||englishOnly(splitBilingual(q.q??q.question??'','en'))||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||splitBilingual(q.q??q.question??'','hi')||'';
 }
 function localizedOption(q,o,index){
- if(lang==='hi')return splitBilingual(o,'hi');
+ const source=splitBilingual(o,lang);
+ if(lang==='hi'){
+  if(source&&/[\u0900-\u097F]/.test(source))return source;
+  const hiList=q.options_hi??q.option_hi??q.hindi_options;
+  if(Array.isArray(hiList)&&hiList[index]!=null){
+   const hi=splitBilingual(hiList[index],'hi');
+   if(hi)return hi;
+  }
+  return source||String(o??'');
+ }
+ const direct=englishOnly(splitBilingual(o,'en'));
+ if(direct)return direct;
  const list=q.options_en??q.option_en??q.english_options;
- if(Array.isArray(list)&&list[index]!=null)return englishOnly(splitBilingual(list[index],'en'))||splitBilingual(o,'hi')||'';
- if(o&&typeof o==='object')return englishOnly(splitBilingual(o,'en'))||splitBilingual(o,'hi')||'';
- const v=englishOnly(splitBilingual(o,'en'));
- if(v&&v!==String(o).trim())return v;
+ if(Array.isArray(list)&&list[index]!=null){
+  const en=englishOnly(splitBilingual(list[index],'en'));
+  if(en)return en;
+ }
+ if(o&&typeof o==='object'){
+  const en=englishOnly(splitBilingual(o,'en'));
+  if(en)return en;
+ }
  const mapped=BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[1]?.[index];
- return mapped||splitBilingual(o,'hi')||'';
+ return mapped||source||'';
 }
 function localizedDetail(q,kind){
  const keys=kind==='explanation'?['explanation_en','explain_en','solution_en','description_en','answer_explanation_en','exp_en','explanation','explain','solution','description','answer_explanation','exp']:kind==='note'?['notes_en','note_en','facts_en','important_facts_en','extra_en','notes','note','facts','important_facts','extra']:[kind+'_en',kind];
