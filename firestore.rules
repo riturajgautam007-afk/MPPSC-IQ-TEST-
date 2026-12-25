@@ -48,9 +48,9 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     match /attempts/{attemptId} {
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['uid','courseId','testId','topic','score','correct','wrong','unanswered','total','createdAt']);
+      // Scores are written only by the trusted submitRankedAttempt Cloud Function
+      // using the Admin SDK. Client-submitted score documents are not trusted.
+      allow create: if false;
       allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
