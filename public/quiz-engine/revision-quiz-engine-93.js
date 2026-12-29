@@ -58,27 +58,35 @@ function mixAllUnits(){const available=Object.entries(UNIT_DATA_MAP).filter(([,i
 function bilingualPair(primary,secondary){
  const a=String(primary??'').trim(),b=String(secondary??'').trim();
  if(!a)return b;if(!b)return a;
- const hasHindi=/[\\u0900-\\u097F]/.test(a),hasEnglish=/[A-Za-z]/.test(a);
+ const hasHindi=/[\u0900-\u097F]/.test(a),hasEnglish=/[A-Za-z]/.test(a);
  if(hasHindi&&hasEnglish)return a;
  if(a===b)return a;
  return a+' / '+b;
 }
 function splitBilingual(value,l){
  if(value==null)return '';
- if(typeof value==='object'&&!Array.isArray(value))return bilingualPair(value.hi??value.hindi??'',value.en??value.english??'');
- return String(value).trim();
+ if(typeof value==='object'&&!Array.isArray(value)){
+  const hi=String(value.hi??value.hindi??'').trim(),en=String(value.en??value.english??'').trim();
+  return l==='en'?(en||hi):(hi||en);
+ }
+ const s=String(value).trim();
+ const parts=s.split(' / ');
+ if(parts.length>1&&/[\u0900-\u097F]/.test(parts[0])&&/[A-Za-z]/.test(parts.slice(1).join(' / '))){
+  return l==='en'?parts.slice(1).join(' / ').trim():parts[0].trim();
+ }
+ return s;
 }
 function localizedQuestion(q){
  const hiCandidates=[q.question_hi,q.q_hi,q.hindi_question,q.questionHindi,q.hi,q.hindi,q.q,q.question];
  const enCandidates=[q.question_en,q.en,q.q_en,q.english_question];
- const pick=(items,language)=>{for(const item of items){const value=splitBilingual(item,language);if(value&&(language==='hi'?/[\\u0900-\\u097F]/.test(value):/[A-Za-z]/.test(value)))return value;}return '';};
+ const pick=(items,language)=>{for(const item of items){const value=splitBilingual(item,language);if(value&&(language==='hi'?/[\u0900-\u097F]/.test(value):/[A-Za-z]/.test(value)))return value;}return '';};
  if(lang==='hi')return pick(hiCandidates,'hi')||'इस प्रश्न का हिंदी अनुवाद उपलब्ध नहीं है।';
  return pick(enCandidates,'en')||pick([q.q,q.question],'en')||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[0]||'English translation unavailable for this question.';
 }
 function localizedOption(q,o,index){
  const hiCandidates=[o,q.options_hi?.[index],q.option_hi?.[index],q.hindi_options?.[index]];
  const enCandidates=[q.options_en?.[index],q.option_en?.[index],q.english_options?.[index],o];
- const pick=(items,language)=>{for(const item of items){const value=splitBilingual(item,language);if(value&&(language==='hi'?/[\\u0900-\\u097F]/.test(value):/[A-Za-z]/.test(value)))return value;}return '';};
+ const pick=(items,language)=>{for(const item of items){const value=splitBilingual(item,language);if(value&&(language==='hi'?/[\u0900-\u097F]/.test(value):/[A-Za-z]/.test(value)))return value;}return '';};
  if(lang==='hi')return pick(hiCandidates,'hi')||'इस विकल्प का हिंदी अनुवाद उपलब्ध नहीं है।';
  return pick(enCandidates,'en')||BUILTIN_ENGLISH_TRANSLATIONS[translationKey(q)]?.[1]?.[index]||'English translation unavailable for this option.';
 }
