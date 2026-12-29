@@ -568,6 +568,23 @@ function loadUnit6Translations(){
  return unit6TranslationsPromise;
 }
 function translationKey(q){return String(q?.q??q?.question??'').replace(/^(?:प्रश्न|Question)\\s*\\d+\\.\\s*/i,'').trim();}
+function getQuestionOptions(q){
+ const clean=a=>Array.isArray(a)?a.map(v=>String(v??'').trim()):[];
+ const usable=a=>a.length>=4&&a.slice(0,4).every(Boolean);
+ const candidates=[q?.options,q?.options_hi,q?.options_en,q?.choices,q?.answerOptions,q?.option_list,q?.opts];
+ for(const candidate of candidates){
+  let arr=[];
+  if(Array.isArray(candidate))arr=clean(candidate);
+  else if(candidate&&typeof candidate==='object')arr=['A','B','C','D'].map(k=>candidate[k]??candidate[k.toLowerCase()]??'').map(v=>String(v??'').trim());
+  else if(typeof candidate==='string'){
+   try{const parsed=JSON.parse(candidate);if(Array.isArray(parsed))arr=clean(parsed);else if(parsed&&typeof parsed==='object')arr=['A','B','C','D'].map(k=>String(parsed[k]??parsed[k.toLowerCase()]??'').trim());}catch(e){}
+  }
+  if(usable(arr))return arr.slice(0,4);
+ }
+ const keys=[['optionA','optionB','optionC','optionD'],['option_a','option_b','option_c','option_d'],['option1','option2','option3','option4'],['option_1','option_2','option_3','option_4'],['A','B','C','D'],['a','b','c','d']];
+ for(const group of keys){const arr=group.map(k=>String(q?.[k]??'').trim());if(usable(arr))return arr;}
+ return [];
+}
 function localizedQuestion(q){
  if(lang==='hi'){
   const candidates=[q.question_hi,q.q_hi,q.hindi_question,q.questionHindi,q.hi,q.hindi,q.q,q.question,q.en];
@@ -810,12 +827,12 @@ function render(){
  document.getElementById('reviewNote').textContent=reviewMode?`Wrong Question ${reviewPos+1} / ${reviewIds.length}`:unitWrongMode?(currentIndex===DATA.length-1&&answers[currentIndex]!==undefined?(lang==='hi'?'इस यूनिट के सभी गलत प्रश्न पूरे हुए।':'All wrong questions in this unit completed.'):`${lang==='hi'?'गलत प्रश्न':'Wrong questions'} ${currentIndex+1} / ${DATA.length} · ${lang==='hi'?'उत्तर देते ही अगला प्रश्न खुलेगा':'Next question opens after answering'}`):'';
  const title=lang==='hi'?'प्रश्न':'Question';
  document.getElementById('questions').innerHTML=indices.map(idx=>{
-  const q=DATA[idx],chosen=answers[idx],opts=q.options||[];
+  const q=DATA[idx],chosen=answers[idx],opts=getQuestionOptions(q);
   const separateLang=(isMixedMode?q.__unit===6:activeUnit===6)||idx>=1400;
   const questionText=String(localizedQuestion(q)).replace(/^(?:प्रश्न|Question)\s*\d+\.\s*/i,'');
   const isPairQuestion=/(युग्म|सुमेलित|मिलान|match(?:ing)?|correctly matched|incorrectly matched)/i.test(questionText);
   const optionRows=opts.map((o,k)=>{const shown=localizedOption(q,o,k);let cls=chosen!==undefined&&k===q.answer?'correct':'';if(chosen===k&&k!==q.answer)cls='wrong';return {k,shown,cls};});
-  const options=isPairQuestion?`<div class="match-table-wrap statement-table-wrap"><table class="match-table statement-table answer-match-table"><thead><tr><th>${lang==='hi'?'विकल्प':'Option'}</th><th>${lang==='hi'?'युग्म / मिलान':'Pair / Match'}</th></tr></thead><tbody>${optionRows.map(({k,shown,cls})=>`<tr><td><button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}>${'ABCD'[k]||k+1}.</button></td><td><button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}>${esc(shown)}</button></td></tr>`).join('')}</tbody></table></div>`:optionRows.map(({k,shown,cls})=>`<button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}><span class="letter">${'ABCD'[k]||k+1}.</span><span>${esc(shown)}</span></button>`).join('')+'</div>';
+  const options=opts.length<4?`<div class="option-data-warning">${lang==='hi'?'इस प्रश्न के विकल्प डेटा में उपलब्ध नहीं हैं। कृपया प्रश्न रिपोर्ट करें।':'Options are missing from this question record. Please report it.'}</div>`:isPairQuestion?`<div class="match-table-wrap statement-table-wrap"><table class="match-table statement-table answer-match-table"><thead><tr><th>${lang==='hi'?'विकल्प':'Option'}</th><th>${lang==='hi'?'युग्म / मिलान':'Pair / Match'}</th></tr></thead><tbody>${optionRows.map(({k,shown,cls})=>`<tr><td><button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}>${'ABCD'[k]||k+1}.</button></td><td><button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}>${esc(shown)}</button></td></tr>`).join('')}</tbody></table></div>`:optionRows.map(({k,shown,cls})=>`<button class="option ${cls}" onclick="choose(${idx},${k})" ${chosen!==undefined||reviewMode?'disabled':''}><span class="letter">${'ABCD'[k]||k+1}.</span><span>${esc(shown)}</span></button>`).join('')+'</div>';
   const structured=structuredQuestionTable(questionText);
   const legacyMatch=structured.table?'':matchTable(questionText,idx);
   const visibleQuestion=structured.table?(structured.intro||title):questionText;
