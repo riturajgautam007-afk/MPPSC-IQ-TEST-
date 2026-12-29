@@ -553,7 +553,7 @@ function splitBilingual(value,l){
  }
  const raw=String(value).trim();
  if(!raw)return '';
- const parts=raw.split(/\\s+\\/\\s+/).map(x=>x.trim()).filter(Boolean);
+ const parts=raw.split(/\s+\/\s+/).map(x=>x.trim()).filter(Boolean);
  if(parts.length>1){
   const hindi=parts.find(x=>/[ऀ-ॿ]/.test(x));
   const english=parts.find(x=>/[A-Za-z]/.test(x)&&!/[ऀ-ॿ]/.test(x));
