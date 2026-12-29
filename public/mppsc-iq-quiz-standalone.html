@@ -558,20 +558,25 @@ function englishOnly(value){
  return /[\u0900-\u097F]/.test(s)?'':s;
 }
 function getQuestionOptions(q){
- const clean=arr=>Array.isArray(arr)?arr.map(value=>String(value??'').trim()):[];
- const usable=arr=>{while(arr.length&&!arr[arr.length-1])arr.pop();return arr.length>=2&&arr.every(Boolean);};
+ const clean=arr=>Array.isArray(arr)?arr.map(value=>value==null?'':(typeof value==='object'?value:String(value).trim())):[];
+ const hasText=value=>{
+  if(value==null)return false;
+  if(typeof value==='object')return Boolean(String(value.hi??value.hindi??value.en??value.english??'').trim());
+  return Boolean(String(value).trim());
+ };
+ const usable=arr=>{while(arr.length&&!hasText(arr[arr.length-1]))arr.pop();return arr.length>=2&&arr.every(hasText);};
  const candidates=[q?.options,q?.options_hi,q?.options_en,q?.choices,q?.answerOptions,q?.option_list,q?.opts];
  for(const candidate of candidates){
   let arr=[];
   if(Array.isArray(candidate))arr=clean(candidate);
-  else if(candidate&&typeof candidate==='object')arr=['A','B','C','D'].map(key=>String(candidate[key]??candidate[key.toLowerCase()]??'').trim());
+  else if(candidate&&typeof candidate==='object')arr=['A','B','C','D'].map(key=>candidate[key]??candidate[key.toLowerCase()]??'');
   else if(typeof candidate==='string'){
-   try{const parsed=JSON.parse(candidate);if(Array.isArray(parsed))arr=clean(parsed);else if(parsed&&typeof parsed==='object')arr=['A','B','C','D'].map(key=>String(parsed[key]??parsed[key.toLowerCase()]??'').trim());}catch(error){}
+   try{const parsed=JSON.parse(candidate);if(Array.isArray(parsed))arr=clean(parsed);else if(parsed&&typeof parsed==='object')arr=['A','B','C','D'].map(key=>parsed[key]??parsed[key.toLowerCase()]??'');}catch(error){}
   }
   if(usable(arr))return arr;
  }
  const groups=[['optionA','optionB','optionC','optionD'],['option_a','option_b','option_c','option_d'],['option1','option2','option3','option4'],['option_1','option_2','option_3','option_4'],['A','B','C','D'],['a','b','c','d']];
- for(const group of groups){const arr=group.map(key=>String(q?.[key]??'').trim());if(usable(arr))return arr;}
+ for(const group of groups){const arr=group.map(key=>q?.[key]??'');if(usable(arr))return arr;}
  return [];
 }
 function translationKey(q){
