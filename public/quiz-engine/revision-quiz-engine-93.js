@@ -344,7 +344,7 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
     // Only Unit 02 is overridden by the latest Bilingual JSON upload.
     // Other Units continue using the existing bundled JSON and saved edits.
     try{
-      const apiBase='https://mppsc-iq-telegram-platform-mdri.onrender.com';
+      const apiBase='https://mppsc-iq-api-production.up.railway.app';
       const liveResponse=await fetch(apiBase+'/api/bilingual-question-bank?v='+Date.now(),{
         cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)
       });
