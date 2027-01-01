@@ -330,7 +330,7 @@ function toggleRevisionBookmark(unit,index,button){const rows=revisionBookmarks(
 async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||[])[index];if(!q)return;const en=lang==='en';const reason=prompt(en?'What is wrong with this question?\\nWrong answer / Question / Options / Language':'इस प्रश्न में क्या समस्या है?\\nगलत उत्तर / प्रश्न / विकल्प / भाषा');if(!reason||!reason.trim())return;const message=`MPPSC IQ Revision Quiz · UNIT ${String(unit).padStart(2,'0')} · ${en?'Question':'प्रश्न'} ${index+1}\n${en?'Issue':'समस्या'}: ${reason.trim()}\n${en?'Question':'प्रश्न'}: ${en?localizedQuestion(q):(q.q||'')}\n${en?'Options':'विकल्प'}: ${(q.options||[]).map((o,i)=>localizedOption(q,o,i)).join(' | ')}\n${en?'Answer key':'उत्तर कुंजी'}: ${Number(q.answer)+1}`;try{const response=await fetch('/api/support',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({category:'Quiz Question Report',message})});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||(en?'Report could not be sent':'रिपोर्ट भेजी नहीं जा सकी'));alert(en?'Question report submitted.':'प्रश्न रिपोर्ट भेज दी गई है।');}catch(error){alert(error.message||(en?'Could not submit report.':'रिपोर्ट भेजने में समस्या हुई।'));}}
 
 
-// Load the live question bank before enabling unit navigation.
+// Load the bundled bank, then refresh Unit 02 from the Admin Panel Bilingual JSON bank.
 (async function bootRevisionQuizFromJson(){
   const host=document.getElementById('questions');
   try{
@@ -340,6 +340,42 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
     if(!payload || !payload.units || typeof payload.units!=='object') throw new Error('Question bank format is invalid');
     Object.assign(UNIT_DATA_MAP,payload.units);
     if(typeof applySavedQuestionEdits==='function') applySavedQuestionEdits();
+
+    // Only Unit 02 is overridden by the latest Bilingual JSON upload.
+    // Other Units continue using the existing bundled JSON and saved edits.
+    try{
+      const apiBase='https://mppsc-iq-telegram-platform-mdri.onrender.com';
+      const liveResponse=await fetch(apiBase+'/api/bilingual-question-bank?v='+Date.now(),{
+        cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)
+      });
+      if(liveResponse.ok){
+        const liveBank=await liveResponse.json();
+        if(liveBank&&liveBank.ok&&Array.isArray(liveBank.questions)){
+          let unit2=liveBank.questions.filter(item=>Number(item.unit)===2).map(item=>({...item}));
+          if(unit2.length){
+            try{
+              const overrideResponse=await fetch(apiBase+'/api/question-bank-overrides?v='+Date.now(),{
+                cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(7000)
+              });
+              if(overrideResponse.ok){
+                const overrides=await overrideResponse.json();
+                const edits=overrides.edits||{};
+                unit2=unit2.map((item,index)=>edits['2:'+index]?{...item,...edits['2:'+index]}:item)
+                  .filter(item=>!item.__deleted);
+                const additions=Array.isArray(overrides.additions?.['2'])?overrides.additions['2']:[];
+                unit2.push(...additions);
+              }
+            }catch(overrideError){
+              console.warn('Unit 02 overrides unavailable; using latest bilingual upload:',overrideError);
+            }
+            UNIT_DATA_MAP[2]=unit2;
+          }
+        }
+      }
+    }catch(liveError){
+      console.warn('Live Unit 02 bilingual bank unavailable; keeping bundled Unit 02 data:',liveError);
+    }
+
     DATA=(UNIT_DATA_MAP[activeUnit]||[]).map((q,i)=>({...q,__unit:activeUnit,__qid:`${activeUnit}:${i}`}));
     updateUnitButtons(activeUnit);
     render();
