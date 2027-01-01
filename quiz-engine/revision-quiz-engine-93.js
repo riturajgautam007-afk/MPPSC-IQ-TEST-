@@ -346,39 +346,59 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
     // Unit 02 alone is refreshed from the Admin Panel's Bilingual JSON bank.
     // Keep the bundled JSON as a fallback and leave every other Unit unchanged.
     try {
-      const apiBase = 'https://mppsc-iq-telegram-platform-mdri.onrender.com';
-      const liveResponse = await fetch(apiBase + '/api/bilingual-question-bank?v=' + Date.now(), {
-        cache: 'no-store',
-        credentials: 'omit',
-        signal: AbortSignal.timeout(10000)
-      });
-      if (liveResponse.ok) {
-        const liveBank = await liveResponse.json();
-        if (liveBank && liveBank.ok && Array.isArray(liveBank.questions)) {
-          let unit2 = liveBank.questions
-            .filter(item => Number(item.unit) === 2)
-            .map(item => ({...item}));
-          if (unit2.length) {
-            try {
-              const overrideResponse = await fetch(apiBase + '/api/question-bank-overrides?v=' + Date.now(), {
-                cache: 'no-store',
-                credentials: 'omit',
-                signal: AbortSignal.timeout(7000)
-              });
-              if (overrideResponse.ok) {
-                const overrides = await overrideResponse.json();
-                const edits = overrides.edits || {};
-                unit2 = unit2
-                  .map((item, index) => edits['2:' + index] ? {...item, ...edits['2:' + index]} : item)
-                  .filter(item => !item.__deleted);
-                const additions = Array.isArray(overrides.additions?.['2']) ? overrides.additions['2'] : [];
-                unit2.push(...additions);
-              }
-            } catch (overrideError) {
-              console.warn('Unit 02 overrides unavailable; using latest bilingual upload:', overrideError);
+      const apiBases = [
+        'https://mppsc-iq-api-production.up.railway.app',
+        'https://mppsc-iq-telegram-platform-mdri.onrender.com'
+      ];
+      let liveBank = null;
+      let activeApiBase = '';
+      for (const apiBase of apiBases) {
+        try {
+          const liveResponse = await fetch(apiBase + '/api/bilingual-question-bank?v=' + Date.now(), {
+            cache: 'no-store',
+            credentials: 'omit',
+            signal: AbortSignal.timeout(9000)
+          });
+          if (!liveResponse.ok) throw new Error('HTTP ' + liveResponse.status);
+          const payload = await liveResponse.json();
+          const rows = Array.isArray(payload) ? payload :
+            Array.isArray(payload?.questions) ? payload.questions :
+            Array.isArray(payload?.data?.questions) ? payload.data.questions : [];
+          if (!rows.length) throw new Error('Question bank response is empty or has an unknown format');
+          liveBank = rows;
+          activeApiBase = apiBase;
+          break;
+        } catch (apiError) {
+          console.warn('Unit 02 API unavailable:', apiBase, apiError);
+        }
+      }
+      if (liveBank && activeApiBase) {
+        let unit2 = liveBank
+          .filter(item => Number(item.unit ?? item.unit_id ?? item.unitId) === 2)
+          .map(item => ({...item}));
+        if (unit2.length) {
+          try {
+            const overrideResponse = await fetch(activeApiBase + '/api/question-bank-overrides?v=' + Date.now(), {
+              cache: 'no-store',
+              credentials: 'omit',
+              signal: AbortSignal.timeout(7000)
+            });
+            if (overrideResponse.ok) {
+              const overrides = await overrideResponse.json();
+              const edits = overrides.edits || overrides.data?.edits || {};
+              unit2 = unit2
+                .map((item, index) => edits['2:' + index] ? {...item, ...edits['2:' + index]} : item)
+                .filter(item => !item.__deleted);
+              const additions = Array.isArray(overrides.additions?.['2']) ? overrides.additions['2'] :
+                Array.isArray(overrides.data?.additions?.['2']) ? overrides.data.additions['2'] : [];
+              unit2.push(...additions);
             }
-            UNIT_DATA_MAP[2] = unit2;
+          } catch (overrideError) {
+            console.warn('Unit 02 overrides unavailable; using the live bilingual bank:', overrideError);
           }
+          UNIT_DATA_MAP[2] = unit2;
+        } else {
+          console.warn('Live question bank returned no Unit 02 questions; keeping bundled Unit 02 fallback.');
         }
       }
     } catch (liveError) {
