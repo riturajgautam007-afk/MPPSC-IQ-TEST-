@@ -342,6 +342,49 @@ async function reportRevisionQuestion(unit,index){const q=(UNIT_DATA_MAP[unit]||
     const payload = await response.json();
     if (!payload || !payload.units) throw new Error('Question data format is invalid');
     Object.assign(UNIT_DATA_MAP, payload.units);
+
+    // Unit 02 alone is refreshed from the Admin Panel's Bilingual JSON bank.
+    // Keep the bundled JSON as a fallback and leave every other Unit unchanged.
+    try {
+      const apiBase = 'https://mppsc-iq-telegram-platform-mdri.onrender.com';
+      const liveResponse = await fetch(apiBase + '/api/bilingual-question-bank?v=' + Date.now(), {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(10000)
+      });
+      if (liveResponse.ok) {
+        const liveBank = await liveResponse.json();
+        if (liveBank && liveBank.ok && Array.isArray(liveBank.questions)) {
+          let unit2 = liveBank.questions
+            .filter(item => Number(item.unit) === 2)
+            .map(item => ({...item}));
+          if (unit2.length) {
+            try {
+              const overrideResponse = await fetch(apiBase + '/api/question-bank-overrides?v=' + Date.now(), {
+                cache: 'no-store',
+                credentials: 'omit',
+                signal: AbortSignal.timeout(7000)
+              });
+              if (overrideResponse.ok) {
+                const overrides = await overrideResponse.json();
+                const edits = overrides.edits || {};
+                unit2 = unit2
+                  .map((item, index) => edits['2:' + index] ? {...item, ...edits['2:' + index]} : item)
+                  .filter(item => !item.__deleted);
+                const additions = Array.isArray(overrides.additions?.['2']) ? overrides.additions['2'] : [];
+                unit2.push(...additions);
+              }
+            } catch (overrideError) {
+              console.warn('Unit 02 overrides unavailable; using latest bilingual upload:', overrideError);
+            }
+            UNIT_DATA_MAP[2] = unit2;
+          }
+        }
+      }
+    } catch (liveError) {
+      console.warn('Live Unit 02 bilingual bank unavailable; using bundled JSON fallback:', liveError);
+    }
+
     DATA = UNIT_DATA_MAP[activeUnit] || [];
     render();
   } catch (error) {
